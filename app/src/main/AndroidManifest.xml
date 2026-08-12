@@ -4,6 +4,8 @@
     <application
         android:allowBackup="true"
         android:label="EMI Calculator"
+        android:icon="@drawable/emi_icon"
+        android:roundIcon="@drawable/emi_icon"
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
 
