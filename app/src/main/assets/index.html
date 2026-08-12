@@ -10,13 +10,14 @@ header{background:#4778ee;color:#fff;text-align:center;padding:20px;font-size:25
 main{max-width:950px;margin:auto;padding:14px}.card{background:#fff;border-radius:18px;padding:18px;margin-bottom:16px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}label{font-weight:700;display:block;margin-bottom:5px}
 input{width:100%;padding:12px;border:1px solid #ccd4df;border-radius:9px;font-size:16px}
-button{border:0;border-radius:9px;padding:12px 16px;font-weight:700;font-size:15px;margin:3px}.blue{background:#4778ee;color:#fff}.yellow{background:#ffbc08}.red{background:#e84d5b;color:#fff}.gray{background:#e9edf3}
+button{border:0;border-radius:9px;padding:12px 16px;font-weight:700;font-size:15px;margin:3px}.blue{background:#4778ee;color:#fff}.yellow{background:#ffbc08}.red{background:#e84d5b;color:#fff}.gray{background:#e9edf3}.green{background:#16a085;color:#fff}
 .full{width:100%}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.stat{background:#f3f6fa;padding:13px;border-radius:10px;text-align:center}.stat b{display:block;font-size:18px;margin-top:5px}
 .pre{border:1px solid #d6deea;border-radius:12px;padding:13px;margin-top:10px}.save{background:#e8f8f2;padding:12px;border-radius:9px;margin-top:10px}
 .notice{background:#fff5d7;padding:12px;border-radius:9px;margin:10px 0}table{width:100%;border-collapse:collapse;font-size:13px}
 th{background:#9aaabd;color:#fff;padding:9px}td{padding:9px;border-bottom:1px solid #ddd;text-align:center}.year{color:#4778ee;background:none;padding:3px}
 .hidden{display:none}.case{border:1px solid #d6deea;border-radius:10px;padding:12px;margin-top:10px}
-@media(max-width:650px){.grid,.stats{grid-template-columns:1fr 1fr}main{padding:9px}table{font-size:11px}th,td{padding:7px 3px}}
+.export-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:15px}
+@media(max-width:650px){.grid,.stats,.export-row{grid-template-columns:1fr 1fr}main{padding:9px}table{font-size:11px}th,td{padding:7px 3px}}
 </style>
 </head>
 <body>
@@ -44,7 +45,13 @@ th{background:#9aaabd;color:#fff;padding:9px}td{padding:9px;border-bottom:1px so
 <div class="card"><h2>Loan Summary</h2><div class="stats">
 <div class="stat">Loan<b id="sLoan"></b></div><div class="stat">EMI<b id="sEmi"></b></div>
 <div class="stat">Interest<b id="sInt"></b></div><div class="stat">Total<b id="sTotal"></b></div>
-</div><br><button class="gray" onclick="back()">← Edit</button></div>
+</div>
+<div class="export-row">
+<button class="green" onclick="exportPDF()">📄 Export PDF</button>
+<button class="blue" onclick="exportExcel()">📊 Export Excel</button>
+</div>
+<br><button class="gray" onclick="back()">← Edit</button></div>
+
 <div class="card"><h2>Prepayment Impact</h2><div id="combined"></div><div id="individual"></div></div>
 <div class="card"><h2>Year-wise Payment Schedule</h2><p>Tap a year to open its monthly schedule.</p><div style="overflow:auto"><table><thead><tr><th>Year</th><th>Principal</th><th>Prepay</th><th>Interest</th><th>Total</th><th>Balance</th></tr></thead><tbody id="yt"></tbody></table></div></div>
 <div id="monthCard" class="card hidden"><h2 id="mt"></h2><div style="overflow:auto"><table><thead><tr><th>Month</th><th>Principal</th><th>Prepay</th><th>Interest</th><th>Total</th><th>Balance</th></tr></thead><tbody id="mth"></tbody></table></div></div>
@@ -56,6 +63,7 @@ th{background:#9aaabd;color:#fff;padding:9px}td{padding:9px;border-bottom:1px so
 let ps=[],cs=[],current=null;
 const $=id=>document.getElementById(id);
 const money=n=>'₹'+Math.round(n).toLocaleString('en-IN');
+const raw=n=>Math.round(n);
 function key(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function months(d,n){let x=new Date(d);x.setMonth(x.getMonth()+n);return x}
 function emi(p,r,n){r/=1200;return r?p*r*(1+r)**n/((1+r)**n-1):p/n}
@@ -117,6 +125,121 @@ function compare(){
  if(!current){alert('Calculate the loan first');return}
  $('cmp').innerHTML=cs.length?cs.map(c=>{let pre=c.amount&&c.date?[{type:'one',amount:c.amount,date:c.date}]:[],r=schedule({...current.c,pre}),s=current.z.interest-r.interest;return `<div class="case"><h3>${c.name}</h3>Interest: <b>${money(r.interest)}</b><br>Interest Saved: <b>${money(s)}</b><br>Duration: <b>${r.rows.length} months</b></div>`}).join(''):'<p>No comparison cases.</p>'
 }
+
+/* ---------- EXPORT HELPERS ---------- */
+function esc(v){
+ return String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function dateText(s){
+ if(!s)return '';
+ const d=new Date(s+'T00:00:00');
+ return d.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});
+}
+function exportRows(){
+ if(!current){alert('Calculate the loan first');return}
+ const r=current.r,z=current.z,c=current.c;
+ const out=[];
+ out.push(['EMI CALCULATOR REPORT']);
+ out.push(['Loan Amount',raw(c.loan), 'Interest Rate (%)',c.rate]);
+ out.push(['Tenure (Years)',c.years,'Start Date',dateText(c.start)]);
+ out.push(['EMI',raw(r.emi),'Total Interest',raw(r.interest)]);
+ out.push(['Total Payment',raw(r.total),'Actual Interest Saved',raw(z.interest-r.interest)]);
+ out.push(['Original Interest',raw(z.interest),'Loan Duration (Months)',r.rows.length]);
+ out.push([]);
+ out.push(['PREPAYMENTS']);
+ out.push(['Type','Amount','Date / Start','End']);
+ c.pre.forEach(p=>out.push([p.type==='one'?'One-Time':'Monthly',raw(p.amount),dateText(p.type==='one'?p.date:p.from),dateText(p.to)]));
+ out.push([]);
+ out.push(['YEAR-WISE SCHEDULE']);
+ out.push(['Year','Principal','Prepayment','Interest','Total','Closing Balance']);
+ const ys={};
+ r.rows.forEach(x=>{ys[x.y]??={pr:0,ex:0,int:0,total:0,bal:0};ys[x.y].pr+=x.pr;ys[x.y].ex+=x.ex;ys[x.y].int+=x.int;ys[x.y].total+=x.total;ys[x.y].bal=x.bal});
+ Object.entries(ys).forEach(([y,x])=>out.push([y,raw(x.pr),raw(x.ex),raw(x.int),raw(x.total),raw(x.bal)]));
+ out.push([]);
+ out.push(['MONTHLY SCHEDULE']);
+ out.push(['Date','Month','Principal','Prepayment','Interest','Total','Balance']);
+ r.rows.forEach(x=>out.push([dateText(key(x.d)),x.m,raw(x.pr),raw(x.ex),raw(x.int),raw(x.total),raw(x.bal)]));
+ out.push([]);
+ out.push(['INDIVIDUAL PREPAYMENT SAVINGS']);
+ out.push(['Prepayment','Amount','Interest Saved Alone']);
+ c.pre.forEach((p,i)=>{let x=schedule({...c,pre:[p]});out.push([i+1,raw(p.amount),raw(z.interest-x.interest)])});
+ return out;
+}
+
+/* Excel-compatible SpreadsheetML .xls export. Opens in Excel/LibreOffice and preserves sheets. */
+function xmlCell(v,type){
+ if(type==='Number')return `<Cell><Data ss:Type="Number">${v}</Data></Cell>`;
+ return `<Cell><Data ss:Type="String">${esc(v)}</Data></Cell>`;
+}
+function makeSheet(name,rows){
+ let s=`<Worksheet ss:Name="${esc(name)}"><Table>`;
+ rows.forEach(row=>{s+='<Row>';row.forEach(v=>{s+=xmlCell(v,typeof v==='number'?'Number':'String')});s+='</Row>'});
+ return s+'</Table></Worksheet>';
+}
+function exportExcel(){
+ if(!current){alert('Calculate the loan first');return}
+ const c=current.c,r=current.r,z=current.z;
+ let ys={};
+ r.rows.forEach(x=>{ys[x.y]??={pr:0,ex:0,int:0,total:0,bal:0};ys[x.y].pr+=x.pr;ys[x.y].ex+=x.ex;ys[x.y].int+=x.int;ys[x.y].total+=x.total;ys[x.y].bal=x.bal});
+ const summary=[
+ ['EMI CALCULATOR - LOAN SUMMARY'],
+ ['Loan Amount',raw(c.loan)],['Interest Rate (%)',c.rate],['Tenure (Years)',c.years],['Start Date',dateText(c.start)],
+ ['EMI',raw(r.emi)],['Total Interest',raw(r.interest)],['Total Payment',raw(r.total)],
+ ['Original Interest',raw(z.interest)],['Actual Interest Saved',raw(z.interest-r.interest)],
+ ['Loan Duration (Months)',r.rows.length]
+ ];
+ const pre=[['Type','Amount','Date / Start','End']];
+ c.pre.forEach(p=>pre.push([p.type==='one'?'One-Time':'Monthly',raw(p.amount),dateText(p.type==='one'?p.date:p.from),dateText(p.to)]));
+ const year=[['Year','Principal','Prepayment','Interest','Total','Closing Balance']];
+ Object.entries(ys).forEach(([y,x])=>year.push([y,raw(x.pr),raw(x.ex),raw(x.int),raw(x.total),raw(x.bal)]));
+ const mon=[['Date','Month','Principal','Prepayment','Interest','Total','Balance']];
+ r.rows.forEach(x=>mon.push([dateText(key(x.d)),x.m,raw(x.pr),raw(x.ex),raw(x.int),raw(x.total),raw(x.bal)]));
+ const ind=[['Prepayment','Amount','Interest Saved Alone']];
+ c.pre.forEach((p,i)=>{let x=schedule({...c,pre:[p]});ind.push([i+1,raw(p.amount),raw(z.interest-x.interest)])});
+ const cmp=[['Case','Prepayment','Interest','Interest Saved','Duration (Months)']];
+ cs.forEach(x=>{let pre=x.amount&&x.date?[{type:'one',amount:x.amount,date:x.date}]:[],q=schedule({...c,pre});cmp.push([x.name,raw(x.amount),raw(q.interest),raw(z.interest-q.interest),q.rows.length])});
+ const xml=`<?xml version="1.0"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Styles><Style ss:ID="Default"><Alignment ss:Vertical="Center"/></Style></Styles>${makeSheet('Summary',summary)}${makeSheet('Prepayments',pre)}${makeSheet('Yearly Schedule',year)}${makeSheet('Monthly Schedule',mon)}${makeSheet('Individual Savings',ind)}${makeSheet('Comparison',cmp)}</Workbook>`;
+ const blob=new Blob([xml],{type:'application/vnd.ms-excel'});
+ downloadBlob(blob,'EMI_Calculator_Report.xls');
+}
+function downloadBlob(blob,name){
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();
+ setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
+}
+
+/* PDF: create a clean print report and invoke Android/browser print-to-PDF. */
+function exportPDF(){
+ if(!current){alert('Calculate the loan first');return}
+ const c=current.c,r=current.r,z=current.z;
+ let ys={};
+ r.rows.forEach(x=>{ys[x.y]??={pr:0,ex:0,int:0,total:0,bal:0};ys[x.y].pr+=x.pr;ys[x.y].ex+=x.ex;ys[x.y].int+=x.int;ys[x.y].total+=x.total;ys[x.y].bal=x.bal});
+ let yearRows=Object.entries(ys).map(([y,x])=>`<tr><td>${esc(y)}</td><td>${money(x.pr)}</td><td>${money(x.ex)}</td><td>${money(x.int)}</td><td>${money(x.total)}</td><td>${money(x.bal)}</td></tr>`).join('');
+ let monthRows=r.rows.map(x=>`<tr><td>${esc(dateText(key(x.d)))}</td><td>${esc(x.m)}</td><td>${money(x.pr)}</td><td>${money(x.ex)}</td><td>${money(x.int)}</td><td>${money(x.total)}</td><td>${money(x.bal)}</td></tr>`).join('');
+ let preRows=c.pre.map((p,i)=>`<tr><td>${i+1}</td><td>${p.type==='one'?'One-Time':'Monthly'}</td><td>${money(p.amount)}</td><td>${dateText(p.type==='one'?p.date:p.from)}</td><td>${dateText(p.to)}</td></tr>`).join('');
+ let indRows=c.pre.map((p,i)=>{let q=schedule({...c,pre:[p]});return `<tr><td>${i+1}</td><td>${money(p.amount)}</td><td>${money(z.interest-q.interest)}</td></tr>`}).join('');
+ let caseRows=cs.map(x=>{let pre=x.amount&&x.date?[{type:'one',amount:x.amount,date:x.date}]:[],q=schedule({...c,pre});return `<tr><td>${esc(x.name)}</td><td>${money(x.amount)}</td><td>${money(q.interest)}</td><td>${money(z.interest-q.interest)}</td><td>${q.rows.length}</td></tr>`}).join('');
+ const w=window.open('','_blank');
+ if(!w){alert('Please allow pop-ups for PDF export.');return}
+ w.document.write(`<!doctype html><html><head><title>EMI Calculator Report</title><style>
+ body{font-family:Arial;margin:25px;color:#222}h1{font-size:24px}h2{margin-top:25px;border-bottom:2px solid #4778ee;padding-bottom:5px}
+ .box{display:grid;grid-template-columns:1fr 1fr;gap:8px}.item{border:1px solid #ddd;padding:8px}table{width:100%;border-collapse:collapse;margin:8px 0 20px;font-size:10px}th{background:#e8eef6}th,td{border:1px solid #bbb;padding:5px;text-align:right}th:first-child,td:first-child{text-align:left}.save{padding:12px;background:#e8f8f2;margin:15px 0;font-weight:bold}
+ @media print{button{display:none}h2{break-after:avoid}table{break-inside:auto}tr{break-inside:avoid}}
+ </style></head><body>
+ <h1>EMI Calculator Report</h1><div class="box">
+ <div class="item">Loan Amount: <b>${money(c.loan)}</b></div><div class="item">Interest Rate: <b>${c.rate}%</b></div>
+ <div class="item">Tenure: <b>${c.years} years</b></div><div class="item">Start Date: <b>${dateText(c.start)}</b></div>
+ <div class="item">EMI: <b>${money(r.emi)}</b></div><div class="item">Total Interest: <b>${money(r.interest)}</b></div>
+ <div class="item">Total Payment: <b>${money(r.total)}</b></div><div class="item">Duration: <b>${r.rows.length} months</b></div>
+ </div><div class="save">Actual Combined Interest Saved: ${money(z.interest-r.interest)}<br>Original Interest: ${money(z.interest)}<br>Interest After Prepayments: ${money(r.interest)}</div>
+ <h2>Prepayments</h2><table><tr><th>#</th><th>Type</th><th>Amount</th><th>Date / Start</th><th>End</th></tr>${preRows||'<tr><td colspan="5">No prepayments</td></tr>'}</table>
+ <h2>Individual Prepayment Savings</h2><table><tr><th>#</th><th>Amount</th><th>Interest Saved Alone</th></tr>${indRows||'<tr><td colspan="3">No prepayments</td></tr>'}</table>
+ <h2>Year-wise Schedule</h2><table><tr><th>Year</th><th>Principal</th><th>Prepayment</th><th>Interest</th><th>Total</th><th>Balance</th></tr>${yearRows}</table>
+ <h2>Monthly Schedule</h2><table><tr><th>Date</th><th>Month</th><th>Principal</th><th>Prepayment</th><th>Interest</th><th>Total</th><th>Balance</th></tr>${monthRows}</table>
+ <h2>Comparison Cases</h2><table><tr><th>Case</th><th>Prepayment</th><th>Interest</th><th>Interest Saved</th><th>Duration</th></tr>${caseRows||'<tr><td colspan="5">No comparison cases</td></tr>'}</table>
+ <p style="font-size:10px;color:#666">Generated by EMI Calculator.</p><script>setTimeout(function(){window.print()},500)<\/script></body></html>`);
+ w.document.close();
+}
+
 $('start').value=key(new Date());
 </script>
 </body>
